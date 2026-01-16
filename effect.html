@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>Effect Test (Key Trigger)</title>
+  <style>
+    body { margin: 0; background:#111; color:#eee; font-family:system-ui,sans-serif; }
+    canvas { display:block; margin:16px auto; background:#1c2235; border:2px solid #fff; }
+    .hint { text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="hint">Eキー：爆発 / 矢印キー：カーソル移動（爆発位置を動かす）</div>
+  <canvas id="c" width="800" height="450"></canvas>
+
+  <script>
+    "use strict";
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    // -----------------------------
+    // 爆発エフェクト（9Eから抽出）
+    //   - updateExplosions(dt)
+    //   - drawExplosions()
+    //   - explosions.push(...) で生成
+    // -----------------------------
+    const explosions = [];
+
+    function spawnExplosion(x, y) {
+      explosions.push({
+        x, y,
+        radius: 10,
+        life: 0.3,
+        maxLife: 0.3,
+      });
+    }
+
+    function updateExplosions(dt) {
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        const ex = explosions[i];
+        ex.life -= dt;
+        ex.radius += 60 * dt;
+        if (ex.life <= 0) explosions.splice(i, 1);
+      }
+    }
+
+    function drawExplosions() {
+      explosions.forEach(ex => {
+        const t = ex.life / ex.maxLife;
+        const alpha = Math.max(t, 0);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 220, 80, 1)";
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // -----------------------------
+    // デモ用：爆発位置カーソル
+    // -----------------------------
+    const cursor = { x: 400, y: 225, speed: 260 };
+    const keys = { left:false, right:false, up:false, down:false };
+
+    addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") keys.left = true;
+      if (e.key === "ArrowRight") keys.right = true;
+      if (e.key === "ArrowUp") keys.up = true;
+      if (e.key === "ArrowDown") keys.down = true;
+
+      // ★ここが「キーボードでエフェクトを表示」
+      if (e.key === "e" || e.key === "E") {
+        for (let i = 0; i < 3; i++) {
+            setTimeout(() => {
+            spawnExplosion(cursor.x, cursor.y);
+            }, i * 100); // 8e0ms間隔
+        }
+      }
+    });
+
+    addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft") keys.left = false;
+      if (e.key === "ArrowRight") keys.right = false;
+      if (e.key === "ArrowUp") keys.up = false;
+      if (e.key === "ArrowDown") keys.down = false;
+    });
+
+    // -----------------------------
+    // ループ
+    // -----------------------------
+    let last = 0;
+    function loop(t) {
+      if (!last) last = t;
+      const dt = (t - last) / 1000;
+      last = t;
+
+      // カーソル移動
+      if (keys.left)  cursor.x -= cursor.speed * dt;
+      if (keys.right) cursor.x += cursor.speed * dt;
+      if (keys.up)    cursor.y -= cursor.speed * dt;
+      if (keys.down)  cursor.y += cursor.speed * dt;
+      cursor.x = Math.max(0, Math.min(canvas.width, cursor.x));
+      cursor.y = Math.max(0, Math.min(canvas.height, cursor.y));
+
+      updateExplosions(dt);
+
+      // 描画
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#1c2235";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // カーソル表示
+      ctx.fillStyle = "#7ef5e1";
+      ctx.beginPath();
+      ctx.arc(cursor.x, cursor.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawExplosions();
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
